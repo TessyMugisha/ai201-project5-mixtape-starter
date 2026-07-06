@@ -10,7 +10,9 @@ from models import Notification, Song, User, Rating
 from sqlalchemy import desc
 
 
-def create_notification(user_id: str, notification_type: str, body: str) -> Notification:
+def create_notification(
+    user_id: str, notification_type: str, body: str
+) -> Notification:
     """
     Create a notification for a user.
 
@@ -94,9 +96,9 @@ def rate_song(user_id: str, song_id: str, score: int) -> Rating:
         raise ValueError(f"User {user_id} not found")
 
     # Check if the user has already rated this song
-    existing = db.session.query(Rating).filter_by(
-        user_id=user_id, song_id=song_id
-    ).first()
+    existing = (
+        db.session.query(Rating).filter_by(user_id=user_id, song_id=song_id).first()
+    )
 
     if existing:
         existing.score = score
@@ -106,6 +108,13 @@ def rate_song(user_id: str, song_id: str, score: int) -> Rating:
         db.session.add(rating)
 
     db.session.commit()
+    # Notify the song's sharer that a friend rated their song
+    if song.shared_by != user_id:
+        create_notification(
+            user_id=song.shared_by,
+            notification_type="song_rated",
+            body=f"{rater.username} rated your song '{song.title}' {score}/5.",
+        )
 
     return rating
 
